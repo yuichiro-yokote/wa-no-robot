@@ -30,10 +30,21 @@ heart.onEvent = (e) => {
 };
 
 // 手拍子の入り口：ボタン、画面、スペースキー、マイク
-const button = $('#clap'), YOU = [0, 3.4];
-const clap = (power = 1, heard = false) => { if (!heard) sound.wake(); if (!heart.clap(power)) return; if (!heard) sound.clap(1); place.hit(...YOU, now, .7 + .3 * power); button.classList.remove('hit'); void button.offsetWidth; button.classList.add('hit'); $('#hint').classList.add('gone'); };
+const guide = $('#guide'), film = guide.querySelector('video'); $('#help').addEventListener('click', () => { shut(); guide.showModal(); sound.ctx?.suspend(); film.play().catch(() => {}); }); guide.addEventListener('close', () => { film.pause(); sound.ctx?.resume(); }); // 動画を見ている間は、輪を止めておく
+const button = $('#clap'), word = button.firstElementChild, LATE = .075; let wordUntil = 0; // LATE：ぴったりとみなす幅（秒）
+const judge = (e) => { const good = Math.abs(e) <= LATE; word.textContent = good ? 'ぴったり' : e < 0 ? '少し早い' : '少し遅い'; button.classList.toggle('good', good); wordUntil = now + .45; };
+// 拍の目安：左右から来る印がボタンに重なる瞬間が、手をたたくとき。4拍ごとに色が変わる
+const lane = $('#lane'), marks = Array.from({ length: 8 }, () => lane.appendChild(document.createElement('i'))); let ticked = -1;
+const drawBeat = (dt) => {
+  const { beat } = heart, pos = beat.move(heart.t) + debt * beat.bpm / 60, k0 = Math.ceil(pos), edge = 92, wide = Math.min(280, innerWidth / 2), step = (wide - edge) / 2.4, ph = pos - Math.round(pos);
+  for (let i = 0; i < 4; i++) { const k = k0 + i, u = k - pos, x = edge + u * step, on = Math.min(1, Math.max(0, (wide - x) / 40)); for (const s of [0, 1]) { const m = marks[i * 2 + s]; m.classList.toggle('one', k % 4 === 0); m.style.transform = `translateX(${(s ? x : -x).toFixed(1)}px)`; m.style.opacity = on.toFixed(2); } }
+  button.style.setProperty('--on', Math.exp(-ph * ph * 60).toFixed(2)); if (wordUntil && now > wordUntil) { wordUntil = 0; word.textContent = '手をたたく'; button.classList.remove('good'); }
+  const left = (k0 - pos) * 60 / beat.bpm; if (k0 !== ticked && left < Math.max(.03, dt * 1.5)) { ticked = k0; if (!heart.song) sound.tick(k0 % 4 === 0, left, heart.lead ? .45 : 1); } // 次の画面より前に来る拍を、先に予約する
+};
+const YOU = [0, 3.4];
+const clap = (power = 1, heard = false) => { if (!heard) sound.wake(); if (!heart.clap(power)) return; if (!heard) { sound.clap(1); if (!heart.song) judge(heart.beat.err); } place.hit(...YOU, now, .7 + .3 * power); button.classList.remove('hit'); void button.offsetWidth; button.classList.add('hit'); $('#hint').classList.add('gone'); };
 $('#view').addEventListener('pointerdown', () => clap()); button.addEventListener('pointerdown', (e) => { e.preventDefault(); clap(); }); button.addEventListener('click', (e) => { if (e.detail === 0) clap(); });
-addEventListener('keydown', (e) => { if (e.code !== 'Space' || e.repeat || (e.target instanceof HTMLButtonElement && e.target !== button)) return; e.preventDefault(); clap(); });
+addEventListener('keydown', (e) => { if (guide.open || e.code !== 'Space' || e.repeat || (e.target instanceof HTMLButtonElement && e.target !== button)) return; e.preventDefault(); clap(); });
 button.addEventListener('keyup', (e) => { if (e.code === 'Space') e.preventDefault(); });
 // 曲とマイク。どれも同時には1つだけ。曲があるときは、曲の速さで周りの人が踊り、ロボットがそれに合わせていく
 let source = null; const LIST = ['file', 'tab', 'room', 'mic'], mark = (k) => { for (const id of LIST) $('#' + id).setAttribute('aria-pressed', String(id === k)); };
@@ -67,11 +78,11 @@ function tick(dt) {
   place.update(dt, now, heart.heat, hit, world, pulse, !!lead, heart.sync); robot.update(dt, lead ? heart.sync : heart.heat * .3, hit); wear.update(dt);
   const count = $('#count'); if (heart.count) { if (count.textContent !== String(heart.count)) count.textContent = heart.count; } count.classList.toggle('on', heart.count > 0); const bar = $('#sync'); bar.hidden = !lead; if (lead) { bar.querySelector('b').style.transform = `scaleX(${heart.sync.toFixed(3)})`; bar.classList.toggle('on', heart.sync > .8); }
   near += ((dancing ? 1 : 0) - near) * Math.min(1, dt * .8); aim.set(world.x * .3, 1.32 - .12 * near, -world.y * .3); look.lerp(aim, Math.min(1, dt * 1.5)); const d = dist * (1 - .2 * near), a = calm ? 0 : Math.sin(now * .11) * .09; camera.position.set(Math.sin(a) * d, 1.95 - .5 * near, Math.cos(a) * d); camera.lookAt(look);
-  if (now - shown > .2) { shown = now; status(); }
+  drawBeat(dt); if (now - shown > .2) { shown = now; status(); }
   renderer.render(scene, camera);
 }
 let before = performance.now(), since = before, count = 0;
-if (!Q.has('still')) renderer.setAnimationLoop((t) => { const dt = Math.min(.05, (t - before) / 1000); if (t - before > 500) { since = t; count = 0; } before = t; count++; if (t - since > 2000) { const ms = (t - since) / count; if (ms > 24 && quality > .5) { quality = Math.max(.5, quality * Math.max(.75, 17 / ms)); resize(); } since = t; count = 0; } tick(dt); }); // 遅い端末では、描く細かさを自動で下げる
+if (!Q.has('still')) renderer.setAnimationLoop((t) => { const dt = Math.min(.05, (t - before) / 1000); if (t - before > 500) { since = t; count = 0; } before = t; count++; if (t - since > 2000) { const ms = (t - since) / count; if (ms > 24 && quality > .5) { quality = Math.max(.5, quality * Math.max(.75, 17 / ms)); resize(); } since = t; count = 0; } if (!guide.open) tick(dt); }); // 遅い端末では、描く細かさを自動で下げる
 // 試験用。bpm の速さで sec 秒たたいたことにして進める
 window.app = { goStage, playSong: (f) => { sound.wake(); return openSource('file', () => playSong(f)); }, get source() { return source; }, wear, heart, world, people, place, robot, camera, scene, renderer, sound, loading, tick, clap, get quality() { return quality; }, async run(sec, bpm = 0) { await loading; let next = 0; for (let i = 0; i < sec * 50; i++) { if (bpm && i * .02 >= next) { heart.clap(); next += 60 / bpm; } heart.step(); } for (let i = 0; i < 60; i++) { if (bpm && i * .02 % (60 / bpm) < .02) { heart.clap(); place.hit(...YOU, now, 1); } tick(.02); } return { mode: heart.mode, heat: heart.heat, level: heart.level, move: heart.move?.id, bpm: heart.bpm, x: world.x, y: world.y, falls: heart.falls }; } };
 document.body.classList.add('ready');

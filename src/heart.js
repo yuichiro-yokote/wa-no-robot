@@ -77,7 +77,7 @@ export function createHeart(world, { random = Math.random } = {}) {
     if (h.mode === 'edge' && !h.lead && h.heat > .3 && beat.bpm && !quiet) leadOn();
     if (h.mode === 'dance') {
       // 周りの踊りを追いかける。遅れているほど少し速く踊り、追いついたら同じ速さで踊る
-      const D = h.lead; h.half = D.half; h.gap = D.at - w.dancer.frame * STEP; const want = w.dancer.frame < 0 ? 1 : D.rate * (1 + clamp(h.gap * .28, -.13, .13)); w.dancer.rate = clamp(w.dancer.rate + (want - w.dancer.rate) * .06, .7, 1.3);
+      const D = h.lead; h.half = D.half; h.gap = D.at - w.dancer.frame * STEP; const want = w.dancer.frame < 0 ? 1 : D.rate * (1 + clamp(h.gap * .36, -.15, .15)); w.dancer.rate = clamp(w.dancer.rate + (want - w.dancer.rate) * .06, .7, 1.3);
       together = Math.abs(h.gap) < .09 && h.sync > .7 ? together + STEP : 0; if (together > 1.2 && !h.synced) { h.synced = h.t; h.onEvent('sync'); }
       // 途中でやめるときは、3秒のうちで、振りが静かで立ち姿勢に近い瞬間に止める。激しい動きの途中で止めると転びやすい
       if (h.heat >= .16) h.stopAt = 0; else if (!h.stopAt && w.dancer.frame >= 0) h.stopAt = calmFrame(ready.get(h.move.id).m, Math.floor(w.dancer.frame) + 5);
