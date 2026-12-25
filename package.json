@@ -1,0 +1,15 @@
+{
+  "name": "wa-no-robot",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "node tools/serve.mjs 5174",
+    "check": "node tools/check-heart.mjs 1 && node tools/check-ears.mjs",
+    "check:speed": "node tools/check-speed.mjs",
+    "check:ui": "node tools/check-ui.mjs button pc"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}

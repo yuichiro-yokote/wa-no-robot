@@ -1,0 +1,8 @@
+// 作った音で、手拍子と掛け声を聞き分けられるかを確かめる（本物の録音ではない）
+import { createEars } from '../src/ears.js'; const sr = 48000; let bad = 0, r = 5; const rnd = () => ((r = (r * 48271) % 2147483647) / 2147483647) * 2 - 1;
+const test = (name, make, sec, want) => { let c = 0, v = 0; const ear = createEars(sr, { onClap: () => c++, onVoice: () => v++ }), x = new Float32Array(sec * sr); make(x); for (let i = 0; i + 512 <= x.length; i += 512) ear(x.subarray(i, i + 512)); const ok = want(c, v); if (!ok) bad++; console.log(ok ? '合格' : '不合格', name, `手拍子${c} 掛け声${v ? 'あり' : 'なし'}`); };
+const noise = (x, a) => { for (let i = 0; i < x.length; i++) x[i] += rnd() * a; }, claps = (x, bpm, a) => { let n = 0; for (let t = .5; t < x.length / sr - .2; t += 60 / bpm, n++) for (let i = 0; i < sr * .12; i++) x[Math.floor(t * sr) + i] += rnd() * a * Math.exp(-i / sr * 70); return n; };
+const voice = (x, a) => { for (let i = sr; i < sr * 2; i++) for (const k of [1, 2, 3, 4, 5]) x[i] += a / k * Math.sin(2 * Math.PI * 210 * k * i / sr); }, bass = (x, a) => { for (let i = 0; i < x.length; i++) x[i] += a * Math.sin(2 * Math.PI * 80 * i / sr) * Math.exp(-(i % 24000) / 5000); };
+test('静かな部屋', (x) => noise(x, .002), 5, (c, v) => !c && !v); test('ざわつく部屋', (x) => noise(x, .03), 5, (c, v) => c <= 1 && !v); let n;
+for (const [bpm, a, z] of [[100, .5, .002], [160, .3, .01], [80, .15, .004], [120, .4, .03]]) test(`${bpm}拍/分 大きさ${a} 雑音${z}`, (x) => { noise(x, z); n = claps(x, bpm, a); }, 8, (c) => c >= n - 1 && c <= n + 1);
+test('掛け声', (x) => { noise(x, .003); voice(x, .2); }, 3, (c, v) => c <= 1 && v > 5); test('曲の低い音だけ', (x) => { noise(x, .002); bass(x, .2); }, 5, (c) => c <= 1); process.exit(bad ? 1 : 0);

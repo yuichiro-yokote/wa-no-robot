@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>輪に入るロボット</title>
+<meta name="description" content="手拍子を送ると、輪の外にいるロボットが少しずつ近づき、真ん中で踊り出すブラウザ作品">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23101a24'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23ff9a4a' stroke-width='3'/></svg>">
+<style>
+:root{--ink:#f4f0e4;--dim:#b8c0c0;--warm:#ff9a4a;--night:#101a24}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font-family:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;cursor:pointer}
+header{position:fixed;top:max(20px,env(safe-area-inset-top));left:24px;pointer-events:none}
+h1{margin:0;font-size:clamp(17px,2vw,22px);font-weight:700;letter-spacing:.04em}
+body::before{content:'';position:fixed;z-index:1;pointer-events:none;top:0;left:0;right:0;height:170px;background:linear-gradient(#101a24e6,#101a2400)}header,#tools,#foot,#load{z-index:2}
+#hint{margin:8px 0 0;font-size:14px;line-height:1.8;color:var(--dim);transition:opacity 1s}#hint.gone{opacity:0}
+#tools{position:fixed;top:max(16px,env(safe-area-inset-top));right:20px;display:flex;gap:8px}
+#tools button{font:inherit;font-size:13px;color:var(--ink);background:rgba(16,26,36,.72);border:1px solid rgba(244,240,228,.35);border-radius:4px;padding:10px 14px;min-height:44px;cursor:pointer}
+#tools button:hover{border-color:var(--ink)}#mic[aria-pressed=true]{background:var(--warm);color:#1b120a;border-color:var(--warm)}
+#foot{position:fixed;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none}
+#say{margin:0;min-height:1.6em;font-size:clamp(16px,1.9vw,20px);text-shadow:0 1px 10px #0b1218,0 0 3px #0b1218}
+#tempo{margin:0;font-size:14px;color:var(--ink);display:flex;gap:22px;text-shadow:0 1px 8px #0b1218,0 0 3px #0b1218}#tempo[hidden]{display:none}#tempo b{font-size:24px;font-variant-numeric:tabular-nums;margin:0 .2em 0 .4em}#tempo span:last-child b{color:var(--warm)}
+#clap{pointer-events:auto;font:inherit;font-size:17px;font-weight:700;color:#1d1710;background:var(--ink);border:0;border-radius:999px;padding:0 34px;height:60px;cursor:pointer;touch-action:manipulation}
+#clap.hit{animation:hit .22s ease-out}@keyframes hit{0%{transform:scale(.93);background:var(--warm)}100%{transform:none}}
+button:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);color:var(--dim);transition:opacity .8s;margin:0}.ready #load{opacity:0;pointer-events:none}
+@media(max-width:600px){header{left:16px;right:16px}#hint{max-width:19em}#tools{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;justify-content:center}#foot{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}}
+@media(prefers-reduced-motion:reduce){#clap.hit{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="夜の広場で人が輪になり、その外側にロボットが1体立っている"></canvas>
+<header><h1>輪に入るロボット</h1><p id="hint">手拍子で、ロボットが輪に入ってきます。<br>踊り出したら、速さを変えてみてください。</p></header>
+<div id="tools"><button id="mic" type="button" aria-pressed="false" title="音はこの端末の中だけで聞き分けます。保存も送信もしません">マイクで手拍子する</button><button id="mute" type="button">音を消す</button></div>
+<div id="foot"><p id="say" role="status"></p><p id="tempo" hidden><span>あなた<b id="you">--</b>拍/分</span><span>ロボット<b id="it">--</b>拍/分</span></p><button id="clap" type="button">手をたたく</button></div>
+<p id="load">広場に集まっています</p>
+<script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('load').textContent='始められませんでした。ページを開き直すか、別のブラウザで試してください。'});addEventListener('unhandledrejection',()=>{if(!document.body.classList.contains('ready'))document.getElementById('load').textContent='始められませんでした。ページを開き直すか、別のブラウザで試してください。'})</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
