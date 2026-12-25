@@ -22,7 +22,7 @@ try {
     let counted = false, ended = false, over = 1e9; app.sound.wake();
     window.__step = async () => {
       await __off.suspend(i / FPS); const t = i / FPS; if (wait && t >= hold) cue(wait);
-      const pos = H.beat.move(H.t); if (t >= 3.2 && t < stop) { if (k === null) { k = Math.ceil(pos + .5); cue('左右の印が重なる瞬間に、手をたたきます'); mark('start'); } if (pos >= k - .02) { app.clap(); k++; } }
+      const pos = H.beat.move(H.t); if (t >= 3.2 && t < stop) { if (k === null) { k = Math.ceil(pos + .5); cue('丸が左の枠に重なる瞬間に、手をたたきます'); mark('start'); } if (pos >= k - .02) { app.clap(); k++; } }
       if (H.count && !counted) { counted = true; cue('「5、6、7、8」の合図で'); mark('count'); } if (t >= stop && !ended) { ended = true; cue('手拍子を止めると'); mark('stop'); }
       if (ended && H.mode === 'leave' && over > 1e8) { over = t + 5; mark('leave'); }
       app.tick(1 / FPS); point(); window.__sum = ((window.__sum ?? 0) * .9 + app.world.x + app.world.y * 3 + H.heat * 7); for (const m of document.getAnimations()) { m.pause(); const end = m.effect.getComputedTiming().endTime; if (m.__t === undefined) m.__t = 0; m.__t += 1000 / FPS; if (m.__t >= end) m.finish(); else m.currentTime = m.__t; }
