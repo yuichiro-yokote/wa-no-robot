@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>輪に入るロボット</title>
-<meta name="description" content="手拍子を送ると、輪の外にいるロボットが少しずつ近づき、真ん中で踊り出すブラウザ作品">
+<meta name="description" content="輪の外にいるロボットが、周りの人の拍と振りに少しずつ同調し、輪の中で一緒に踊るブラウザ作品">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23101a24'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23ff9a4a' stroke-width='3'/></svg>">
 <style>
 :root{--ink:#f4f0e4;--dim:#b8c0c0;--warm:#ff9a4a;--night:#101a24}
@@ -16,25 +16,29 @@ body::before{content:'';position:fixed;z-index:1;pointer-events:none;top:0;left:
 #hint{margin:8px 0 0;font-size:14px;line-height:1.8;color:var(--dim);transition:opacity 1s}#hint.gone{opacity:0}
 #tools{position:fixed;top:max(16px,env(safe-area-inset-top));right:20px;display:flex;gap:8px}
 #tools button{font:inherit;font-size:13px;color:var(--ink);background:rgba(16,26,36,.72);border:1px solid rgba(244,240,228,.35);border-radius:4px;padding:10px 14px;min-height:44px;cursor:pointer}
-#tools button:hover{border-color:var(--ink)}#mic[aria-pressed=true]{background:var(--warm);color:#1b120a;border-color:var(--warm)}
+#tools button:hover{border-color:var(--ink)}#tools button[aria-expanded=true]{background:var(--ink);color:#1d1710}
 #foot{position:fixed;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none}
 #say{margin:0;min-height:1.6em;font-size:clamp(16px,1.9vw,20px);text-shadow:0 1px 10px #0b1218,0 0 3px #0b1218}
-#tempo{margin:0;font-size:14px;color:var(--ink);display:flex;gap:22px;text-shadow:0 1px 8px #0b1218,0 0 3px #0b1218}#tempo[hidden]{display:none}#tempo b{font-size:24px;font-variant-numeric:tabular-nums;margin:0 .2em 0 .4em}#tempo span:last-child b{color:var(--warm)}
+#sync{margin:0;font-size:14px;color:var(--ink);display:flex;align-items:center;gap:12px;text-shadow:0 1px 8px #0b1218,0 0 3px #0b1218}#sync[hidden],.panel[hidden]{display:none}#sync i{display:block;width:min(220px,40vw);height:6px;border-radius:3px;background:rgba(11,18,24,.7);overflow:hidden}#sync b{display:block;height:100%;transform-origin:left;transform:scaleX(0);background:#7dbbff;transition:background .6s}#sync.on b{background:var(--warm)}
+#count{position:fixed;left:0;right:0;top:20%;margin:0;text-align:center;font-size:clamp(72px,13vw,150px);font-weight:700;line-height:1;text-shadow:0 4px 30px #0b1218b0;opacity:0;transition:opacity .15s}#count.on{opacity:1}
+.panel{position:fixed;z-index:3;top:calc(max(16px,env(safe-area-inset-top)) + 54px);right:20px;display:grid;gap:6px;width:min(300px,calc(100vw - 32px));padding:10px;background:rgba(16,26,36,.95);border:1px solid rgba(244,240,228,.3);border-radius:6px}.panel button{font:inherit;font-size:15px;text-align:left;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:4px;padding:10px 12px;min-height:44px;cursor:pointer}.panel button:hover{border-color:rgba(244,240,228,.5)}.panel button[aria-pressed=true]{background:var(--warm);color:#1b120a}.panel small{display:block;font-size:12px;opacity:.75;margin-top:2px}.panel p{margin:4px 12px 6px;font-size:12px;line-height:1.7;color:var(--dim)}.panel button:disabled{opacity:.5;cursor:default}
 #clap{pointer-events:auto;font:inherit;font-size:17px;font-weight:700;color:#1d1710;background:var(--ink);border:0;border-radius:999px;padding:0 34px;height:60px;cursor:pointer;touch-action:manipulation}
 #clap.hit{animation:hit .22s ease-out}@keyframes hit{0%{transform:scale(.93);background:var(--warm)}100%{transform:none}}
 button:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:var(--night);color:var(--dim);transition:opacity .8s;margin:0}.ready #load{opacity:0;pointer-events:none}
-@media(max-width:600px){header{left:16px;right:16px}#hint{max-width:19em}#tools{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;justify-content:center}#foot{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}}
+@media(max-width:600px){header{left:16px;right:16px}#hint{max-width:19em}#tools{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;justify-content:center}#foot{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}.panel{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 54px);right:16px;left:16px;width:auto}}
 @media(prefers-reduced-motion:reduce){#clap.hit{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
-<canvas id="view" aria-label="夜の広場で人が輪になり、その外側にロボットが1体立っている"></canvas>
-<header><h1>輪に入るロボット</h1><p id="hint">手拍子で、ロボットが輪に入ってきます。<br>踊り出したら、速さを変えてみてください。</p></header>
-<div id="tools"><button id="mic" type="button" aria-pressed="false" title="音はこの端末の中だけで聞き分けます。保存も送信もしません">マイクで手拍子する</button><button id="mute" type="button">音を消す</button></div>
-<div id="foot"><p id="say" role="status"></p><p id="tempo" hidden><span>あなた<b id="you">--</b>拍/分</span><span>ロボット<b id="it">--</b>拍/分</span></p><button id="clap" type="button">手をたたく</button></div>
-<p id="load">広場に集まっています</p>
+<canvas id="view" aria-label="ダンサーたちが輪になり、その外側に、踊る服を着たロボットが1体立っている"></canvas>
+<header><h1>輪に入るロボット</h1><p id="hint">手拍子や曲で、まず周りの人が踊り出します。<br>ロボットはそれをまねて、だんだんそろっていきます。</p></header>
+<div id="tools"><button type="button" class="open" aria-expanded="false" aria-controls="stages">舞台</button><button type="button" class="open" aria-expanded="false" aria-controls="sounds">曲とマイク</button><button id="mute" type="button">音を消す</button></div>
+<div id="stages" class="panel" role="group" aria-label="舞台を選ぶ" hidden></div>
+<div id="sounds" class="panel" role="group" aria-label="曲とマイク" hidden><button id="file" type="button" aria-pressed="false">曲のファイルを選ぶ<small>手持ちの曲を流して踊る</small></button><button id="tab" type="button" aria-pressed="false">ほかのタブの曲を聞く<small>共有の画面で「タブの音声」を入れる</small></button><button id="room" type="button" aria-pressed="false">まわりの曲をマイクで聞く<small>スピーカーの曲に合わせる</small></button><button id="mic" type="button" aria-pressed="false">手拍子をマイクで聞く<small>実際に手をたたいて参加する</small></button><p>音はこの端末の中だけで調べます。保存も送信もしません。</p></div><input id="pick" type="file" accept="audio/*,video/mp4" hidden>
+<div id="foot"><p id="say" role="status"></p><p id="count" aria-hidden="true"></p><p id="sync" hidden><span>周りとのそろい具合</span><i><b></b></i></p><button id="clap" type="button">手をたたく</button></div>
+<p id="load">みんなが集まっています</p>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('load').textContent='始められませんでした。ページを開き直すか、別のブラウザで試してください。'});addEventListener('unhandledrejection',()=>{if(!document.body.classList.contains('ready'))document.getElementById('load').textContent='始められませんでした。ページを開き直すか、別のブラウザで試してください。'})</script>
 <script type="module" src="src/main.js"></script>
 </body>

@@ -15,6 +15,8 @@ export function createBeat() {
     },
     move(t) { if (b.bpm) pos += (t - at) * b.bpm / 60; at = t; return pos; },
     active: (t) => t - b.last < 2.2,
+    // 曲から割り出した速さと拍の位置を、そのまま使う
+    follow(t, bpm, p) { b.bpm = bpm; pos = p; at = b.last = t; hits.length = 0; },
   };
   return b;
 }

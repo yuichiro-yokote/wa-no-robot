@@ -20,7 +20,10 @@ const SONGS = {
   jazz: { swing: .32, key: 62, scale: MINOR, chords: [Cm(38), C7(43), CM(36), C7(45)], kick: 'o.......o.......', clap: '................', rim: '....x.......x...', hat: 'x...x..xx...x..x', bass: '1...5...8...5...', stab: '...x......x.....', keys: 'epiano',
     lead: '4-..5.7.....8.7.|5-..4.5.........|7-..5.4.....3.4.|5-..........4.3.' },
 };
-for (const s of Object.values(SONGS)) for (const k of ['kick', 'clap', 'hat', 'open', 'conga', 'bell', 'rim', 'bass', 'stab', 'lead']) s[k] = P(s[k] ?? '................');
+// 夏祭りの囃子。太鼓、ふちの音、鉦、笛、三味線のような弦。節はこの作品のために書いた
+SONGS.matsuri = { swing: .3, key: 72, scale: MAJOR, chords: [CM(36), Cm(45), CM(41), C7(43)], kick: '................', clap: '................', taiko: 'x...x..ox.x.x...', rim: '..xx..x...xx..xx', kane: 'x.oox.oox.oox.oo', bass: '1.......5.......', stab: 'x...x.x.x...x.x.', keys: 'shami',
+  lead: '5-..4.5.7-..5.4.|2.4.5.4.2-......|4-..5.7.8.7.5.4.|5.4.2.0.2-......' };
+for (const s of Object.values(SONGS)) for (const k of ['taiko', 'kane', 'kick', 'clap', 'hat', 'open', 'conga', 'bell', 'rim', 'bass', 'stab', 'lead']) s[k] = P(s[k] ?? '................');
 
 export function createMusic(ctx, out, white) {
   const bus = ctx.createGain(); bus.gain.value = 0; const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; bus.connect(comp); comp.connect(out);
@@ -37,18 +40,21 @@ export function createMusic(ctx, out, white) {
     conga: (at, v) => { const o = osc('sine', v > .8 ? 260 : 195, at, .18, env(at, .34 * v, .002, .19, bus)); o.frequency.exponentialRampToValueAtTime(v > .8 ? 220 : 165, at + .1); },
     bell: (at, v) => { const f = bq('bandpass', 900, 2, env(at, .13 * v, .001, .16, bus)); osc('square', 562, at, .16, f); osc('square', 845, at, .16, f); }, rim: (at, v) => { osc('triangle', 1700, at, .03, env(at, .22 * v, .001, .035, bus)); },
   };
+  drum.taiko = (at, v) => { const o = osc('sine', 118, at, .5, env(at, .9 * v, .003, .5, bus)); o.frequency.exponentialRampToValueAtTime(62, at + .16); osc('triangle', 176, at, .12, env(at, .22 * v, .002, .13, bus)); noise(at, .03, 'lowpass', 900, .5, .5 * v); };
+  drum.kane = (at, v) => { const g = env(at, .055 * v, .001, v > .8 ? .22 : .07, bus); for (const f of [2310, 3470, 5120]) osc('square', f, at, .22, bq('bandpass', f, 9, g)); };
   const keys = {
+    shami: (c, at) => { for (const n of [c[0] + 24, c[2] + 24]) { const f = bq('lowpass', 3600, 3, env(at, .1, .002, .2, pump)); f.frequency.exponentialRampToValueAtTime(700, at + .16); osc('sawtooth', hz(n), at, .2, f); } },
     pluck: (c, at, q) => { for (const n of c) { const f = bq('lowpass', 2600, 2, env(at, .07, .003, .22, pump)); f.connect(echo); f.frequency.setValueAtTime(3800, at); f.frequency.exponentialRampToValueAtTime(500, at + .2); osc('sawtooth', hz(n + 24), at, .22, f, 6); osc('sawtooth', hz(n + 24), at, .22, f, -6); } },
     piano: (c, at) => { for (const n of [c[0] + 24, c[1] + 24, c[2] + 24, c[0] + 36]) { osc('triangle', hz(n), at, .3, env(at, .1, .002, .3, pump)); osc('sine', hz(n + 12), at, .15, env(at, .035, .001, .15, pump)); } },
     epiano: (c, at) => { for (const n of c) { const g = env(at, .085, .004, .9, pump); osc('sine', hz(n + 24), at, .9, g); osc('sine', hz(n + 36), at, .25, env(at, .028, .001, .25, pump)); } },
     strings: (c, at) => { for (const n of c) { const f = bq('lowpass', 3200, .5, env(at, .042, .02, .34, pump)); f.connect(echo); osc('sawtooth', hz(n + 24), at, .34, f, 9); osc('sawtooth', hz(n + 36), at, .34, f, -9); } },
     brass: (c, at) => { for (const n of c) { const f = bq('lowpass', 900, 1.4, env(at, .075, .012, .26, pump)); f.frequency.linearRampToValueAtTime(3400, at + .05); osc('sawtooth', hz(n + 24), at, .26, f, 5); osc('sawtooth', hz(n + 24), at, .26, f, -5); } },
   };
-  const lead = { pluck: ['square', 3400, .055], piano: ['sawtooth', 2600, .075], epiano: ['triangle', 5000, .17], strings: ['sawtooth', 3000, .06], brass: ['sawtooth', 2300, .08] };
+  const lead = { pluck: ['square', 3400, .055], piano: ['sawtooth', 2600, .075], epiano: ['triangle', 5000, .17], strings: ['sawtooth', 3000, .06], brass: ['sawtooth', 2300, .08], shami: ['triangle', 6000, .15] };
   let now = null;
   const step = (S, i, at, q) => { // i は曲の始めから何番目の16分音符か
     const k = i % 16, bar = Math.floor(i / 16), c = S.chords[bar % S.chords.length], full = bar >= 1; at += k % 2 ? S.swing * q : 0; const hit = (n, f) => { const v = S[n][k]; if (v !== '.') f(v === 'x' ? 1 : .5); };
-    for (const n of ['kick', 'clap', 'hat', 'open', 'conga', 'bell', 'rim']) hit(n, (v) => drum[n](at, v)); if (bar % 4 === 3 && k >= 13) drum.clap(at, .35);
+    for (const n of ['taiko', 'kane', 'kick', 'clap', 'hat', 'open', 'conga', 'bell', 'rim']) hit(n, (v) => drum[n](at, v)); if (bar % 4 === 3 && k >= 13) drum.clap(at, .35);
     const b = S.bass[k]; if (b !== '.') { const n = c[0] + (b === '5' ? 7 : b === '8' ? 12 : 0) - (c[0] > 44 ? 12 : 0), len = q * (S.sub ? 3 : 1.7), g = env(at, S.sub ? .5 : .32, .006, len, pump); if (S.saw) { const f = bq('lowpass', 1100, 5, g); f.frequency.setValueAtTime(1300, at); f.frequency.exponentialRampToValueAtTime(220, at + len); osc('sawtooth', hz(n), at, len, f); } else osc('triangle', hz(n), at, len, g); osc('sine', hz(n), at, len, g); }
     hit('stab', () => keys[S.keys](c, at, q));
     const m = S.lead[i % S.lead.length]; if (full && m >= '0' && m <= '9') { let l = 1; while (S.lead[(i + l) % S.lead.length] === '-') l++; if (l > 1) l += 2; const d = +m, o = S.scale.length, n = S.key + S.scale[d % o] + 12 * Math.floor(d / o), [type, cut, peak] = lead[S.keys], len = q * (l + .6), f = bq('lowpass', cut, 1, env(at, peak, .008, len, pump)); f.connect(echo); osc(type, hz(n), at, len, f, 4); osc(type, hz(n), at, len, f, -4); }
@@ -57,7 +63,7 @@ export function createMusic(ctx, out, white) {
   return {
     // マイクで手拍子を聞く間は低い音だけにして、曲を手拍子と聞き違えないようにする
     muffle(on) { cut.frequency.setTargetAtTime(on ? 700 : 20000, ctx.currentTime, .1); },
-    start(d) { const S = SONGS[d.id], per = S.beats === 8 ? 2 : 4; now = { S, per, q: 60 / d.bpm / per, i: 0, pos: 0, t: ctx.currentTime }; const g = bus.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.8, t + .15); },
+    start(d, stage) { const S = stage === 'matsuri' ? SONGS.matsuri : SONGS[d.id], per = d.bpm > 150 ? 2 : 4; now = { S, per, q: 60 / d.bpm / per, i: 0, pos: 0, t: ctx.currentTime }; const g = bus.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.8, t + .15); },
     stop() { if (!now) return; now = null; const g = bus.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 1.2); },
     // beat は踊りの拍、rate は踊りの速さ。少しのずれはゆっくり合わせ、大きなずれは飛ばす
     update(beat, rate) {

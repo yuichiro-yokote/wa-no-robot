@@ -30,8 +30,8 @@ export function createRobotView(g1, buffer, world) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
     face.add(new T.Mesh(g, new T.MeshPhysicalMaterial({ color: 0x0c1220, roughness: .22, clearcoat: 1, clearcoatRoughness: .08, emissive: 0x0a2036, emissiveIntensity: .5, side: T.DoubleSide }))); }
   const COLD = new T.Color(0x2ea8ff), WARM = new T.Color(0xff8a2a); let blink = 2, mood = 0, flash = 0;
-  return { root, groups, flash() { flash = 1; },
-    // heat：盛り上がり（0〜1）、pulse：拍の頭で1になる値
+  return { root, groups, group, flash() { flash = 1; },
+    // heat：周りとのそろい具合（0〜1）、pulse：拍の頭で1になる値
     update(dt, heat, pulse = 0) {
       const { xpos: p, xmat: R } = world.data;
       for (const g of Object.values(groups)) { const i = g.userData.id * 3, r = g.userData.id * 9; g.matrix.set(R[r], R[r + 1], R[r + 2], p[i], R[r + 3], R[r + 4], R[r + 5], p[i + 1], R[r + 6], R[r + 7], R[r + 8], p[i + 2], 0, 0, 0, 1); }

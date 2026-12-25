@@ -1,3 +1,5 @@
 node_modules/
 shots/
 作業ログ.md
+.cache/
+__pycache__/

@@ -2,7 +2,7 @@
 import { createMusic } from './music.js';
 export function createSound() {
   let ctx = null, out = null, white = null, music = null, mic = false; const s = {
-    get on() { return !!ctx; }, get ctx() { return ctx; }, get music() { return music; }, muted: false,
+    get on() { return !!ctx; }, get ctx() { return ctx; }, get out() { return out; }, get music() { return music; }, muted: false,
     // ブラウザの決まりで、押されてからでないと音を出せない
     wake() { if (ctx) { ctx.resume(); return; } ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = s.muted ? 0 : .8; out.connect(ctx.destination); white = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate); const d = white.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; music = createMusic(ctx, out, white); music.muffle(mic); },
     mute(v) { s.muted = v; out?.gain.setTargetAtTime(v ? 0 : .8, ctx.currentTime, .05); },
