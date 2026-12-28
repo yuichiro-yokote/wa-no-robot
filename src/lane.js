@@ -20,7 +20,7 @@ export function createLane({ sound, sparks, camera, calm, onHit = () => {}, onLo
     const D = x.createRadialGradient(0, 0, 0, 0, 0, 1); if (side < 0) { D.addColorStop(0, '#fffaf0'); D.addColorStop(.32, c); D.addColorStop(1, c); } else { D.addColorStop(0, 'rgba(14,16,22,.55)'); D.addColorStop(1, 'rgba(14,16,22,.3)'); } x.save(); x.translate(p.x, p.y); x.scale(p.rx * .21 * k, p.ry * .21 * k); x.globalAlpha = alpha * (side < 0 ? .82 : 1); x.fillStyle = D; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
     x.globalAlpha = alpha; x.strokeStyle = side < 0 ? '#fff6e6' : c; x.lineWidth = max(1.2, p.rx * (side < 0 ? .01 : .017)); oval(x, p, .21 * k); x.stroke();
     if (side < 0) return; x.lineWidth = max(1, p.rx * .012); oval(x, p, .11 * k); x.stroke(); const t = p.rx * .26 * k, up = x.createLinearGradient(0, p.y - t, 0, p.y); up.addColorStop(0, 'transparent'); up.addColorStop(1, c); x.fillStyle = up; x.globalAlpha = alpha * .8; const b = p.rx * .035; x.beginPath(); x.moveTo(p.x, p.y - t); x.lineTo(p.x + b, p.y); x.lineTo(p.x - b, p.y); x.fill(); };
-  return { chart, get at() { return [gx, gy]; }, color(c) { color = c; },
+  return { chart, away: false, get at() { return [gx, gy]; }, color(c) { color = c; },
     resize() { w = innerWidth; h = innerHeight; },
     // kind：step 足ぶみ、clap 手拍子、null マイクの手拍子やスペースキー（左右どちらにも当たる）
     strike(pos, bpm, kind, heard) {
@@ -38,6 +38,7 @@ export function createLane({ sound, sparks, camera, calm, onHit = () => {}, onLo
       const k = Math.ceil(pos), left = (k - pos) / speed; if (k !== ticked && left < max(.1, dt * 1.5)) { ticked = k; if (quietTick !== null) sound.tick(k % 4 === 0, left, quietTick); } // 次の画面より前に来る拍を、先に予約する
     },
     paint(x, dt) {
+      if (this.away) return; // カメラが輪の中にいる間は、輪を重ねて描けない
       x.lineJoin = 'round'; x.globalCompositeOperation = 'source-over'; const px = flat(0); // 輪の手前側を、人の足に隠れても追えるように細く引く
       x.strokeStyle = color; x.lineWidth = 2; x.globalAlpha = .4 + .35 * fever; arc(x, -SIDE, 0); x.stroke(); x.strokeStyle = HAND; arc(x, 0, SIDE); x.stroke();
       for (let i = 0; i < LOOP; i++) { const a = ((i + 1) >> 1) * (i % 2 ? 1 : -1) * 2 * PI / LOOP, p = flat(a, R - .42), lit = i < dots || loop > .3; x.globalAlpha = lit ? .95 : .16; x.fillStyle = lit ? color : '#fff'; oval(x, p, lit ? .05 + .05 * loop : .026); x.fill(); if (lit) { x.globalAlpha = .28; oval(x, p, .12 + .1 * loop); x.fill(); } } // 続いた数だけ、手前から左右へともる

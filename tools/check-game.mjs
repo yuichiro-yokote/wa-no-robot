@@ -15,8 +15,8 @@ for (const id of (process.argv[2] ?? Object.keys(COURSES).join()).split(',')) fo
     for (const n of c.pass(pos, h.beat.bpm, true)) g.slip(n.kind === 'step' ? -1 : n.kind === 'clap' ? 1 : 0);
     if (B.cue && g.sway < .3) g.cue(pos); g.update(.02, pos); if (g.state === 'dance') { called ||= h.t - t0; max = Math.max(max, g.sway); } if (w.fallen && g.sway < 1 && g.playing) early = true; // ふらつきが満ちる前に転んだ
   }
-  const R = g.result; (sum[name] ??= []).push(R.how); early = R.how === 'fall' && !ev.includes('edge');
-  console.log(`  ${id} 種${seed} ${name}：${{ done: '踊りきった', fall: '転んだ', late: '時間切れ' }[R.how]} ${R.score}点 星${R.stars.map((v) => v ? '★' : '☆').join('')} 合わせた${(R.acc * 100).toFixed(0)}% 踊り${(R.part * 100).toFixed(0)}% そろい${(R.sync * 100).toFixed(0)}% 呼ぶ${called.toFixed(0)}秒 全${(h.t - t0).toFixed(0)}秒 最大${R.top}回 ふらつき最大${max.toFixed(2)} 見せ場${g.shows}/${g.tried}${ev.includes('saved') ? ' 踏みとどまった' : ''}${early ? ' ※満ちる前に転倒' : ''}`);
+  const R = g.result, far = Math.hypot(w.x, w.y); (sum[name] ??= []).push(R.how); early = R.how === 'fall' && !ev.includes('edge');
+  console.log(`  ${id} 種${seed} ${name}：${{ done: '踊りきった', fall: '転んだ', late: '時間切れ' }[R.how]} ${R.score}点 星${R.stars.map((v) => v ? '★' : '☆').join('')} 合わせた${(R.acc * 100).toFixed(0)}% 踊り${(R.part * 100).toFixed(0)}% そろい${(R.sync * 100).toFixed(0)}% 呼ぶ${called.toFixed(0)}秒 全${(h.t - t0).toFixed(0)}秒 最大${R.top}回 ふらつき最大${max.toFixed(2)} 見せ場${g.shows}/${g.tried}${ev.includes('saved') ? ' 踏みとどまった' : ''}${early ? ' ※満ちる前に転倒' : ''}${R.how === 'fall' ? ` 倒れた所：真ん中から${far.toFixed(1)}m` : ''}`);
   if (name === '完ぺき') ok(R.how === 'done' && R.stars.every(Boolean), `${id}：完ぺきなら、星が3つそろう`); if (name === '上手') ok(R.how === 'done', `${id}：上手なら踊りきる`); if (name === '放置') ok(R.how === 'late', `${id}：何もしないと、輪に入れずに終わる`); if (name === '途中で放置') ok(R.how === 'fall', `${id}：踊りの途中でやめると転ぶ`);
   w.data.delete(); w.model.delete();
 }

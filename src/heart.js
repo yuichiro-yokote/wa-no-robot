@@ -22,7 +22,7 @@ export function createHeart(world, { random = Math.random } = {}) {
   const beat = createBeat(), ready = new Map(); let t0 = 0, look = -9, lift = 0, still = 0, moving = false, lastId = null, song = null, together = 0, want = null;
   const h = {
     beat, ready, t: 0, heat: 0, level: 0, mode: 'edge', move: null, half: 1, danced: 0, falls: 0, onEvent: () => {},
-    lead: null, sync: 0, gap: 0, count: 0, synced: 0, // lead：周りの人の踊り、sync：ロボットの関節が周りの振りとどれだけ合っているか、gap：遅れ（秒）
+    lead: null, sync: 0, gap: 0, count: 0, synced: 0, lie: 1.6, // lie：転んでから起き上がるまでの秒。 lead：周りの人の踊り、sync：ロボットの関節が周りの振りとどれだけ合っているか、gap：遅れ（秒）
     clap(power = 1) {
       if (song) { h.heat = Math.min(1, h.heat + .05 * power); return true; } // 曲があるときは、速さは曲が決める
       if (!beat.clap(h.t)) return false; const first = h.heat < .04 && h.mode === 'edge'; h.heat = Math.min(1, h.heat + (h.mode === 'dance' ? .055 : .07) * (.7 + .3 * power));
@@ -71,13 +71,13 @@ export function createHeart(world, { random = Math.random } = {}) {
     const { m } = ready.get(L.move.id), f = Math.max(0, Math.min(m.T - 1, Math.floor((L.at - LAG[h.level]) / STEP))), k = AMP[h.level]; h.gap = LAG[h.level]; for (const j of ARMS) o[JOINTS[j]] = DEFAULT[j] + (m.q[f * N + j] - DEFAULT[j]) * k; return o;
   };
   // はじめからやり直す。bpm：拍の速さ、id：踊り（省くと、速さに近いものから選ぶ）
-  h.restart = (bpm = 108, id = null) => { want = id; song = null; beat.move(h.t); beat.bpm = bpm; beat.last = -99; Object.assign(h, { heat: 0, level: 0, mode: 'edge', move: null, half: 1, lead: null, sync: 0, gap: 0, count: 0, synced: 0, stopAt: 0 }); slow.fill(0); look = -9; still = together = 0; moving = false; lastId = null; t0 = h.t; world.danced = false; h.reset(); };
+  h.restart = (bpm = 108, id = null) => { want = id; song = null; beat.move(h.t); beat.bpm = bpm; beat.last = -99; Object.assign(h, { heat: 0, level: 0, mode: 'edge', move: null, half: 1, lead: null, sync: 0, gap: 0, count: 0, synced: 0, stopAt: 0, lie: 1.6 }); slow.fill(0); look = -9; still = together = 0; moving = false; lastId = null; t0 = h.t; world.danced = false; h.reset(); };
   h.reset = () => world.reset(HOME.x, HOME.y, YOU);
   h.step = () => {
     const w = world; h.t += STEP; const quiet = !beat.active(h.t); h.heat = song ? Math.min(1, h.heat + STEP * (h.heat < .85 ? .055 : -.03)) : Math.max(0, h.heat - STEP * (quiet ? .1 : h.mode === 'dance' ? .05 : .03));
     if (h.lead) { leadStep(quiet); if (h.mode !== 'dance' && h.heat < .2) { h.lead = null; h.onEvent('rest'); } } measure();
     if (w.rising) return w.step();
-    if (w.fallen) { if (h.mode !== 'down') { h.falls++; w.stopDance(); w.poseW.fill(0); w.cmd.fill(0); h.lead = null; h.count = 0; enter('down'); h.onEvent('fall'); } if (h.t - t0 > 1.6) { w.standUp(w.x, w.y); h.mode = 'edge'; t0 = h.t; } return w.step(); }
+    if (w.fallen) { if (h.mode !== 'down') { h.falls++; w.stopDance(); w.poseW.fill(0); w.cmd.fill(0); h.lead = null; h.count = 0; enter('down'); h.onEvent('fall'); } if (h.t - t0 > h.lie) { w.standUp(w.x, w.y); h.mode = 'edge'; t0 = h.t; } return w.step(); }
     const L = h.level; while (h.level < 4 && h.heat > NEED[h.level] && (h.mode !== 'edge' || h.level < 2 || still > STAY || h.level === 0)) { h.level++; still = 0; } while (h.level > 0 && h.heat < NEED[h.level - 1] - .09) h.level--;
     if (h.mode === 'edge' && L !== h.level) h.onEvent(h.level > L ? 'closer' : 'back');
     if (h.mode === 'edge' && !h.lead && h.heat > .3 && beat.bpm && !quiet) leadOn();
