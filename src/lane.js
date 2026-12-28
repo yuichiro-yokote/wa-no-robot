@@ -1,0 +1,31 @@
+// 譜面の見せ方。右から流れる音符、太鼓、判定、コンボ、連打。たたいた音符は、右上のそろい具合の帯へ飛んでいく
+import { createChart } from './chart.js';
+const $ = (s) => document.querySelector(s), make = (tag, to) => to.appendChild(document.createElement(tag));
+export function createLane({ sound, sparks, calm, onHit = () => {}, onCombo = () => {} }) {
+  const lane = $('#lane'), goal = $('#goal'), judge = $('#judge'), comboBox = $('#run'), rollBox = $('#rolls'), chart = createChart(), N = 48, pool = Array.from({ length: N }, () => make('i', lane)), rolls = [make('b', lane), make('b', lane)], lines = Array.from({ length: 6 }, () => make('u', lane)), fly = Array.from({ length: 8 }, () => make('i', $('#play'))), air = [];
+  let now = 0, view = null, step = 190, span = 900, gx = 0, gy = 0, tx = 0, ty = 0, off = 0, clear = 0, ticked = -1, rolled = 0, rollKey = null, flash = { don: 0, ka: 0 }, side = 0, f = 0; fly.forEach((e) => { e.className = 'fly'; });
+  const light = (k, left) => { flash[k] = 1; for (const d of document.querySelectorAll('.drum')) d.querySelector(`.${k}${left ? 'L' : 'R'}`).animate([{ opacity: .95 }, { opacity: 0 }], { duration: 170, easing: 'ease-out' }); };
+  const word = (how, late = 0) => { judge.className = how; judge.firstChild.textContent = { good: '良', ok: '可', bad: '不可' }[how]; judge.lastChild.textContent = how === 'good' ? '' : late < 0 ? '早い' : late > 0 ? '遅い' : ''; clear = now + .5; if (!calm) judge.animate([{ transform: 'translate(-50%,14px) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,-5px) scale(1.12)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,0)', opacity: 1 }], { duration: 230, easing: 'ease-out' }); };
+  const combo = () => { const n = chart.combo; comboBox.hidden = n < 5; comboBox.firstChild.textContent = n; comboBox.classList.toggle('many', n >= 30); if (n >= 5 && !calm) comboBox.firstChild.animate([{ transform: 'scaleY(1.28)' }, { transform: 'none' }], { duration: 120 }); };
+  return { chart,
+    resize() { const l = lane.getBoundingClientRect(), g = goal.getBoundingClientRect(), s = $('#play').getBoundingClientRect(); gx = g.left + g.width / 2; gy = g.top + g.height / 2; off = gx - l.left; span = l.right - gx; step = Math.max(110, Math.min(200, span / (l.width < 600 ? 2.3 : 5))); tx = s.right - 48; ty = s.top + 14; fly.forEach((e) => { e.style.left = gx - s.left + 'px'; e.style.top = gy - s.top + 'px'; }); },
+    // kind：don 面、ka ふち、null マイクの手拍子など（どちらの音符にも当たる）
+    strike(pos, bpm, kind, heard, left) {
+      const r = chart.hit(pos, bpm, kind), { how, note } = r, k = kind ?? (note?.kind === 'ka' ? 'ka' : 'don'), v = how === 'good' ? 1 : how === 'ok' ? .65 : how === 'roll' ? .8 : .4; side = left === undefined ? !side : left; light(k, side); if (!heard) sound[k](!!note?.big && how !== 'bad', v);
+      if (how === 'roll') { if (rollKey !== note.key) { rollKey = note.key; rolled = 0; } rolled++; rollBox.hidden = false; rollBox.firstChild.textContent = rolled; sparks.hit(gx, gy, '#ffc83a', .35); onHit('roll', false, k); return r; }
+      if (how !== 'free') { word(how, r.e); combo(); } if (how === 'good' || how === 'ok') { sparks.hit(gx, gy, k === 'don' ? '#ff6a3c' : '#5cc8ff', how === 'ok' ? .25 : note.big ? 1 : .6); const e = fly[f++ % fly.length]; e.className = `fly ${note.kind}${note.big ? ' big' : ''}`; if (calm) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }); else air.push({ e, t: 0 }); onHit(how, note.big, k); if (chart.combo % 50 === 0 || chart.combo === 10 || chart.combo === 30) onCombo(chart.combo); }
+      return r;
+    },
+    // pos：いま何拍目か、active：たたき続けているか、fever：ロボットと周りがそろっているか
+    update(dt, pos, bpm, active, fever, quietTick) {
+      now += dt; const speed = bpm / 60; if (view === null || Math.abs(view - pos) > 2) view = pos; else { view += dt * speed; view += (pos - view) * Math.min(1, dt * 12); } // 速さや頭が変わったときは、なめらかに寄せる
+      if (chart.pass(pos, bpm, active).length) { word('bad'); combo(); } if (!chart.combo && !comboBox.hidden) combo(); lane.classList.toggle('fever', fever);
+      const far = span / step + 1, k0 = Math.ceil((view - (off + 60) / step) * 2); for (let i = 0; i < N; i++) { const key = k0 + i, e = pool[((key % N) + N) % N], n = key / 2 < view + far ? chart.note(key) : null, j = chart.judged.get(key), on = n && n.kind !== 'roll' && (!j || j === 'miss' || j === 'bad'); if (!on) { if (e.v !== 0) { e.v = 0; e.style.opacity = 0; } continue; } const name = `${n.kind}${n.big ? ' big' : ''}`; if (e.className !== name) e.className = name; const o = j ? .35 : 1; if (e.v !== o) { e.v = o; e.style.opacity = o; } e.style.transform = `translate(${((key / 2 - view) * step).toFixed(1)}px,0)`; }
+      let q = 0; for (let b = Math.floor((view - 4) / 4); b * 4 < view + far && q < rolls.length; b++) { const n = chart.note(b * 8); if (n?.kind !== 'roll') continue; const e = rolls[q++]; e.style.opacity = 1; e.style.width = n.len / 2 * step + 'px'; e.style.transform = `translate(${((n.key / 2 - view) * step).toFixed(1)}px,0)`; } for (; q < rolls.length; q++) rolls[q].style.opacity = 0;
+      lines.forEach((e, i) => { const x = (Math.ceil((view - off / step) / 4) + i) * 4 - view; e.style.opacity = x < far ? 1 : 0; e.style.transform = `translate(${(x * step).toFixed(1)}px,0)`; });
+      for (let i = air.length; i--;) { const a = air[i], u = (a.t += dt) / .5; if (u >= 1) { a.e.style.opacity = 0; air.splice(i, 1); continue; } const s = u * u * .35 + u * .65; a.e.style.opacity = u > .85 ? (1 - u) / .15 : 1; a.e.style.transform = `translate(${((tx - gx) * s).toFixed(1)}px,${((ty - gy) * s - 60 * Math.sin(Math.PI * s)).toFixed(1)}px) scale(${(1 - .45 * s).toFixed(2)})`; }
+      for (const k of ['don', 'ka']) { flash[k] *= Math.exp(-dt * 11); lane.style.setProperty('--' + k, flash[k].toFixed(2)); } const ph = pos - Math.round(pos); goal.style.setProperty('--on', Math.exp(-ph * ph * 60).toFixed(2));
+      if (clear && now > clear) { clear = 0; judge.className = ''; judge.firstChild.textContent = judge.lastChild.textContent = ''; } if (!rollBox.hidden && !chart.roll(pos - .6 * speed)) rollBox.hidden = true;
+      const k = Math.ceil(pos), left = (k - pos) / speed; if (k !== ticked && left < Math.max(.1, dt * 1.5)) { ticked = k; if (quietTick !== null) sound.tick(k % 4 === 0, left, quietTick); } // 次の画面より前に来る拍を、先に予約する
+    } };
+}

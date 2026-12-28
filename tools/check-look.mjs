@@ -1,0 +1,13 @@
+// 描く速さを、踊っている場面で測る。1分以内に必ず終わる。使い方：node tools/check-look.mjs <舞台> [--dpr 1] [--sec 4] [--shot 出力名] [--query "look=0"]
+import { spawn } from 'node:child_process'; import pp from 'puppeteer-core';
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, stage = a[0] ?? 'roji', port = 5900 + Math.floor(Math.random() * 90), srv = spawn(process.execPath, ['tools/serve.mjs', port]), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let b = null; const quit = (c) => { try { b?.process()?.kill(); } catch { /* すでに終わっている */ } srv.kill(); process.exit(c); }; setTimeout(() => { console.log('不合格', stage, '55秒で終わらなかった'); quit(1); }, 55000);
+try {
+  await wait(400); b = await pp.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, protocolTimeout: 40000, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const p = await b.newPage(), errs = [], note = (s) => { if (!errs.includes(s)) errs.push(s); }; p.on('pageerror', (e) => note(e.message)); p.on('error', (e) => note('画面が落ちた：' + e.message)); p.on('console', (m) => ['error', 'warn'].includes(m.type()) && note(m.text().slice(0, 400))); b.on('disconnected', () => note('ブラウザが閉じた'));
+  await p.setViewport({ width: 1440, height: 810, deviceScaleFactor: +opt('dpr', 1) }); await p.goto(`http://127.0.0.1:${port}/?stage=${stage}&${opt('query', '')}`); await p.waitForFunction('window.app', { timeout: 20000 }); await p.evaluate('app.loading');
+  for (let i = 0; i < 40 && await p.evaluate('app.heart.mode') !== 'dance'; i++) await p.evaluate('(()=>{let n=0;for(let i=0;i<50;i++){if(i%28===0)app.heart.clap();app.heart.step()}})()');
+  await p.evaluate('window.iv=setInterval(()=>app.clap(),560)'); await wait(2500); const r = await p.evaluate(`new Promise(r=>{const d=[];let l=performance.now(),t0=l;const f=t=>{d.push(t-l);l=t;t-t0>${+opt('sec', 4) * 1000}?r(d.slice(2)):requestAnimationFrame(f)};requestAnimationFrame(f)})`);
+  const s = [...r].sort((x, y) => x - y), fps = 1000 / (r.reduce((x, y) => x + y, 0) / r.length), st = await p.evaluate('({mode:app.heart.mode,q:app.quality,l:app.look?.level,w:app.renderer.domElement.width,calls:app.renderer.info.render.calls,tri:app.renderer.info.render.triangles})');
+  if (opt('shot')) await p.screenshot({ path: `shots/${opt('shot')}.png` }); console.log(fps > 50 && !errs.length ? '合格' : '不合格', stage, `毎秒${fps.toFixed(0)}コマ、遅いほうから1%は${s[Math.floor(s.length * .99)].toFixed(0)}ミリ秒`, JSON.stringify(st), errs.slice(0, 3).join(' | ')); quit(fps > 50 && !errs.length ? 0 : 1);
+} catch (e) { console.log('不合格', stage, e.message.slice(0, 200)); quit(1); }

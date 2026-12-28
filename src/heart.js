@@ -28,6 +28,8 @@ export function createHeart(world, { random = Math.random } = {}) {
       if (!beat.clap(h.t)) return false; const first = h.heat < .04 && h.mode === 'edge'; h.heat = Math.min(1, h.heat + (h.mode === 'dance' ? .055 : .07) * (.7 + .3 * power));
       if (first) { look = h.t; h.onEvent('notice'); } return true;
     },
+    // 細かい譜面をたたいているとき。盛り上がりだけを上げ、速さは変えない
+    hit(power = 1) { beat.touch(h.t); h.heat = Math.min(1, h.heat + .04 * power); return true; },
     voice(power, dt) { h.heat = Math.min(1, h.heat + .22 * power * dt); },
     // 曲に合わせる。bpm：速さ、pos：いま何拍目か、power：曲の大きさ（0〜1）。null で手拍子に戻る
     listen(v) { if (v && h.heat < .04 && h.mode === 'edge') { look = h.t; h.onEvent('notice'); } song = v; if (v) beat.follow(h.t, v.bpm, v.pos); },

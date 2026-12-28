@@ -21,6 +21,7 @@ export function createBeat({ bpm = 108 } = {}) {
       return true;
     },
     move(t) { pos += (t - at) * b.bpm / 60; at = t; return pos; },
+    touch(t) { b.last = t; b.count++; }, // 譜面の音符をたたいた。速さは割り出さない
     active: (t) => t - b.last < 2.2,
     // 曲から割り出した速さと拍の位置を、そのまま使う
     follow(t, v, p) { b.bpm = v; pos = p; at = b.last = t; hits.length = errs.length = 0; },
