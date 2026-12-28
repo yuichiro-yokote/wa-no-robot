@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { createChart } from './chart.js';
 import { RING } from './heart.js';
 const $ = (s) => document.querySelector(s), R = RING - .3, SIDE = 1.5, LOOP = 16, HAND = '#fff4dc', { sin, cos, min, max, exp, PI, abs, hypot, atan2 } = Math;
-export function createLane({ sound, sparks, camera, calm, onHit = () => {}, onLoop = () => {} }) {
+export function createLane({ sound, sparks, camera, calm, onHit = () => {}, onLoop = () => {}, onMiss = () => {} }) {
   const chart = createChart(), me = $('#me'), judge = $('#judge'), run = $('#run'), v = new Vector3(), burst = [], push = { step: 0, clap: 0 };
   let now = 0, view = null, turn = .38, front = 0, w = 1, h = 1, gx = 0, gy = 0, clear = 0, ticked = -1, color = '#ff8c33', fever = 0, on = 0, loop = 0, dots = 0, shownRun = 0;
   // 床の上の点を画面の位置へ。a：手前を0とした角度（右が正）、r：輪の真ん中からの距離
@@ -31,8 +31,8 @@ export function createLane({ sound, sparks, camera, calm, onHit = () => {}, onLo
     },
     // pos：いま何拍目か、active：たたき続けているか、sync：ロボットと周りがそろっているか
     update(dt, pos, bpm, active, sync, quietTick) {
-      now += dt; const speed = bpm / 60; if (view === null || abs(view - pos) > 2) view = pos; else { view += dt * speed; view += (pos - view) * min(1, dt * 12); } // 速さや頭が変わったときは、なめらかに寄せる
-      chart.pass(pos, bpm, active); fever += ((sync ? 1 : 0) - fever) * min(1, dt * 2); const ph = pos - Math.round(pos); on = exp(-ph * ph * 60); push.step *= exp(-dt * 10); push.clap *= exp(-dt * 10); loop *= exp(-dt * 1.6); dots = chart.combo % LOOP;
+      now += dt; const speed = bpm / 60; if (view === null || abs(view - pos) > 2 || chart.quiet) view = pos; else { view += dt * speed; view += (pos - view) * min(1, dt * 12); } // 速さや頭が変わったときは、なめらかに寄せる
+      const lost = chart.pass(pos, bpm, active); if (lost.length) onMiss(lost); fever += ((sync ? 1 : 0) - fever) * min(1, dt * 2); const ph = pos - Math.round(pos); on = exp(-ph * ph * 60); push.step *= exp(-dt * 10); push.clap *= exp(-dt * 10); loop *= exp(-dt * 1.6); dots = chart.combo % LOOP;
       camera.updateMatrixWorld(); front = atan2(camera.position.x, camera.position.z); [gx, gy] = at(0); me.style.transform = `translate(${gx.toFixed(1)}px,${gy.toFixed(1)}px)`; const px = flat(0).rx * R; turn = min(.42, max(110, min(290, w * .24)) / px); // 手前で、1拍がいつも見分けやすい間隔になるように
       const n = chart.combo < 5 ? 0 : chart.combo; if (n !== shownRun) { shownRun = n; run.hidden = !n; run.firstChild.textContent = n; } if (clear && now > clear) { clear = 0; judge.className = judge.textContent = ''; }
       const k = Math.ceil(pos), left = (k - pos) / speed; if (k !== ticked && left < max(.1, dt * 1.5)) { ticked = k; if (quietTick !== null) sound.tick(k % 4 === 0, left, quietTick); } // 次の画面より前に来る拍を、先に予約する
@@ -41,6 +41,7 @@ export function createLane({ sound, sparks, camera, calm, onHit = () => {}, onLo
       x.lineJoin = 'round'; x.globalCompositeOperation = 'source-over'; const px = flat(0); // 輪の手前側を、人の足に隠れても追えるように細く引く
       x.strokeStyle = color; x.lineWidth = 2; x.globalAlpha = .4 + .35 * fever; arc(x, -SIDE, 0); x.stroke(); x.strokeStyle = HAND; arc(x, 0, SIDE); x.stroke();
       for (let i = 0; i < LOOP; i++) { const a = ((i + 1) >> 1) * (i % 2 ? 1 : -1) * 2 * PI / LOOP, p = flat(a, R - .42), lit = i < dots || loop > .3; x.globalAlpha = lit ? .95 : .16; x.fillStyle = lit ? color : '#fff'; oval(x, p, lit ? .05 + .05 * loop : .026); x.fill(); if (lit) { x.globalAlpha = .28; oval(x, p, .12 + .1 * loop); x.fill(); } } // 続いた数だけ、手前から左右へともる
+      if (chart.quiet) { x.globalAlpha = 1; return; }
       // 自分の足もと。左半分は足ぶみ、右半分は手拍子
       for (const [s, c, p] of [[-1, color, push.step], [1, HAND, push.clap]]) { x.beginPath(); x.ellipse(px.x, px.y, px.rx * (.27 + .03 * p), px.ry * (.27 + .03 * p), 0, -PI / 2, PI / 2, s < 0); x.globalAlpha = .1 + .6 * p; x.fillStyle = c; x.fill(); x.globalAlpha = .75 + .25 * on; x.strokeStyle = c; x.lineWidth = 3 + 2.5 * on; x.stroke(); }
       const far = SIDE / turn; for (let key = Math.floor((view + far) * 2); key >= (view - .7) * 2; key--) { const n = chart.note(key); if (!n) continue; const j = chart.judged.get(key); if (j === 'good' || j === 'ok') continue; const d = key / 2 - view, a = max(0, d) * turn, late = max(0, -d), alpha = min(1, (far - d) * 1.4) * (late ? max(0, 1 - late * 1.6) : 1); if (alpha <= 0) continue; const r = R + late * .9; if (n.kind !== 'clap') bead(x, -1, -a, r, alpha, n.kind === 'both'); if (n.kind !== 'step') bead(x, 1, a, r, alpha, n.kind === 'both'); } // 通り過ぎた光は、手前へこぼれて消える

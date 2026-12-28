@@ -7,11 +7,12 @@ export function createChart(seed = Math.random()) {
   const bars = new Map(), judged = new Map(), log = []; let ease = 0, seen = null;
   const hash = (n) => { const v = Math.sin((n + 1) * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); };
   const c = {
-    level: 0, combo: 0, judged, get ease() { return ease; },
+    level: 0, combo: 0, quiet: false, judged, // quiet：光を出さない（メニューや結果の画面）
+    reset() { bars.clear(); judged.clear(); log.length = ease = c.combo = c.level = 0; seen = null; }, get ease() { return ease; },
     // 小節は、初めて画面に入るときに決め、あとから変えない
     bar(b) { if (!bars.has(b)) { const lv = Math.max(0, c.level - ease), m = ((b % 8) + 8) % 8, s = lv > 1 && m === 7 ? ALL : m % 4 === 3 ? LAST[lv] : BARS[lv][Math.floor(hash(b) * BARS[lv].length)]; bars.set(b, { lv, s }); } return bars.get(b); },
     // key は8分音符の番号（拍の2倍）
-    note(key) { const b = Math.floor(key / 8), { s, lv } = c.bar(b), kind = KIND[s[key - b * 8]]; return kind ? { key, kind, any: kind === 'both' || lv === 0 } : null; },
+    note(key) { if (c.quiet) return null; const b = Math.floor(key / 8), { s, lv } = c.bar(b), kind = KIND[s[key - b * 8]]; return kind ? { key, kind, any: kind === 'both' || lv === 0 } : null; },
     level0: (pos) => c.bar(Math.floor(pos / 4)).lv === 0,
     // 8つ続けて見て、半分外したら1段やさしく、全部当てたら1段戻す
     mark(ok) { log.push(ok); c.combo = ok ? c.combo + 1 : 0; if (log.length > 8) log.shift(); if (log.filter((v) => !v).length >= 4) { ease = Math.min(3, ease + 1); log.length = 0; } else if (log.length === 8 && log.every(Boolean) && ease) { ease--; log.length = 0; } },

@@ -22,6 +22,9 @@ export function createSound() {
     clap(v = 1, pan = 0, late = 0) { if (!ctx) return; const t = ctx.currentTime + late, p = ctx.createStereoPanner(), f = 950 + random() * 650; p.pan.value = pan; p.connect(out); p.connect(room.in); hiss('bandpass', f * 1.7, .9, t, .02, .3 * v, p); hiss('bandpass', f * 1.25, 1.1, t + .006 + random() * .004, .03, .28 * v, p); hiss('bandpass', f, 1.3, t + .013 + random() * .005, .12, .5 * v, p); },
     // 拍の目安。late 秒あとに鳴らす、小さな木の音。マイクで聞く間は、手拍子と聞き違えるので鳴らさない
     tick(strong, late = 0, v = 1) { if (!ctx || mic) return; const t = ctx.currentTime + late, f = strong ? 1180 : 880; tone('sine', f, f * .97, .03, t, .07, .26 * v, out, .001); tone('sine', f * 2.71, 0, 0, t, .03, .1 * v, out, .001); hiss('bandpass', 3200, 1.5, t, .012, .1 * v, out); if (strong) tone('sine', f, 0, 0, t, .05, .06 * v, room.in, .001); },
+    // 勝負の音。slip：外してよろけた（靴底がすべる）、rise：見せ場の始まり
+    slip(v = 1) { if (!ctx || mic) return; const t = ctx.currentTime; tone('triangle', 92, 38, .16, t, .26, .5 * v, out); hiss('bandpass', 760, 1.8, t, .16, .3 * v, out); hiss('bandpass', 1500, 2.2, t + .05, .12, .16 * v, out); },
+    rise() { if (!ctx || mic) return; const t = ctx.currentTime; for (const [i, f] of [392, 523.25, 659.25, 783.99].entries()) for (const to of [out, room.in]) tone('triangle', f, 0, 0, t + i * .07, .5, .13, to, .006); hiss('highpass', 3000, .5, t, .5, .08, room.in); },
     // 自分の足ぶみ。床が低く鳴り、靴底が擦れる。v：当たりのよさ（外れると、こもった小さい音）
     step(v = 1) { if (!ctx || mic) return; const t = ctx.currentTime, g = ctx.createGain(); g.gain.value = .35 + .65 * v; g.connect(out); g.connect(room.in); tone('sine', 128, 47, .055, t, .2, .85, g); tone('sine', 205, 88, .03, t, .07, .32, g); hiss('lowpass', 260 + 500 * v, .7, t, .06, .6 * v, g); hiss('bandpass', 1900, .6, t + .004, .045, .16 * v, g); },
     // 自分の手拍子。周りの人の手拍子より近く、はっきり聞こえる

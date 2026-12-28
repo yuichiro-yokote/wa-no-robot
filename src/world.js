@@ -25,15 +25,15 @@ export function createWorld(mj, g1, weights, opt = {}) {
   // 踊り終わったら、いつもの歩行ポリシーへ戻す
   w.stopDance = () => { if (dancer.on) { dancer.stop(); walker.reset(); w.poseW.fill(0); cmd.fill(0); } };
   const down = (R, g, out) => { for (let k = 0; k < 3; k++) out[k] = R[k] * g[0] + R[3 + k] * g[1] + R[6 + k] * g[2]; }; // 骨盤の座標へ
+  let rise = null; const RISE = 2.2;
   w.reset = (x = 0, y = 0, yaw = 0) => {
-    dancer.stop();
+    dancer.stop(); rise = w.push = null;
     mj.mj_resetData(model, data); const q = data.qpos;
     q[0] = x; q[1] = y; q[2] = 0.79 + high(x, y); q[3] = Math.cos(yaw / 2); q[6] = Math.sin(yaw / 2);
     for (let j = 0; j < N; j++) q[7 + j] = data.ctrl[j] = DEFAULT[j];
     w.poseW.fill(0); walker.reset(); cmd.fill(0); fit(); mj.mj_forward(model, data);
   };
   // 転んだあとの起き上がり。ここだけは物理計算ではなく、今の姿勢から立ち姿勢へなめらかにつなぐ
-  let rise = null; const RISE = 2.2;
   w.standUp = (x, y) => { w.stopDance(); rise = { t: 0, q: Float64Array.from(data.qpos), x, y, yaw: w.yaw }; w.poseW.fill(0); cmd.fill(0); };
   const rising = () => {
     rise.t += STEP; const k = Math.min(1, rise.t / RISE), e = k * k * (3 - 2 * k), { q: a } = rise, q = data.qpos;
